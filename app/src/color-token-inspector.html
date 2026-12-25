@@ -1,0 +1,2209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSS Color & Variable Map Inspector</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html {
+      scroll-behavior: smooth;
+    }
+
+    /* Checkerboard pattern for visualizing transparent & color-mix alpha swatches */
+    .swatch-checker {
+      background-image:
+        linear-gradient(45deg, #e4e4e7 25%, transparent 25%),
+        linear-gradient(-45deg, #e4e4e7 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e4e4e7 75%),
+        linear-gradient(-45deg, transparent 75%, #e4e4e7 75%);
+      background-size: 12px 12px;
+      background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+      background-color: #ffffff;
+    }
+
+    /* Hidden sandbox where live CSS variables are injected for native browser resolution */
+    #css-probe-sandbox {
+      position: fixed;
+      top: -9999px;
+      left: -9999px;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      pointer-events: none;
+      visibility: hidden;
+    }
+  </style>
+</head>
+<body class="bg-zinc-50 text-zinc-900 font-sans antialiased min-h-screen">
+  <!-- Live browser color resolution sandbox & injected style container -->
+  <style id="injected-token-styles"></style>
+  <div id="css-probe-sandbox" aria-hidden="true"></div>
+
+  <!-- Toast notification (replaces alert) -->
+  <div
+    id="toast"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-20 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 bg-zinc-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg border border-zinc-700 flex items-center gap-2 max-w-sm"
+  >
+    <span id="toast-icon" class="shrink-0 flex items-center justify-center text-white"></span>
+    <span id="toast-message">Copied to clipboard</span>
+  </div>
+
+  <!-- Floating Scroll-to-Top Button -->
+  <button
+    id="btn-scroll-top"
+    type="button"
+    aria-label="Scroll to top"
+    title="Back to top"
+    class="fixed bottom-5 right-5 z-40 w-11 h-11 rounded-full bg-zinc-900 hover:bg-zinc-800 active:scale-95 text-white border border-zinc-700 shadow-lg flex items-center justify-center transition-all duration-200 opacity-0 translate-y-2 pointer-events-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2"
+  >
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m18 15-6-6-6 6"></path>
+    </svg>
+  </button>
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-zinc-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+              <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+              <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+              <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+              <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg font-semibold tracking-tight text-zinc-900 leading-tight">
+              CSS Token &amp; Color Variable Inspector
+            </h1>
+            <p class="text-xs text-zinc-500">
+              Live browser-computed OKLCH &amp; <code class="font-mono text-zinc-700">color-mix()</code> resolution across 3 CSS layers
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Section Jump Links -->
+      <nav aria-label="File sections" class="flex flex-wrap items-center gap-1.5">
+        <a
+          href="#section-master"
+          class="px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-200/80 transition-colors flex items-center gap-1.5"
+        >
+          <svg class="w-3.5 h-3.5 text-zinc-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="7" height="7" x="3" y="3" rx="1"></rect>
+            <rect width="7" height="7" x="14" y="3" rx="1"></rect>
+            <rect width="7" height="7" x="14" y="14" rx="1"></rect>
+            <rect width="7" height="7" x="3" y="14" rx="1"></rect>
+          </svg>
+          <span>1. Master</span>
+          <span id="nav-count-master" class="font-mono text-[11px] text-zinc-500 tabular-nums">0</span>
+        </a>
+        <a
+          href="#section-theme"
+          class="px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-200/80 transition-colors flex items-center gap-1.5"
+        >
+          <svg class="w-3.5 h-3.5 text-zinc-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path>
+            <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path>
+            <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path>
+          </svg>
+          <span>2. Theme</span>
+          <span id="nav-count-theme" class="font-mono text-[11px] text-zinc-500 tabular-nums">0</span>
+        </a>
+        <a
+          href="#section-utilities"
+          class="px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-200/80 transition-colors flex items-center gap-1.5"
+        >
+          <svg class="w-3.5 h-3.5 text-zinc-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+            <path d="m3.3 7 8.7 5 8.7-5"></path>
+            <path d="M12 22V12"></path>
+          </svg>
+          <span>3. Components</span>
+          <span id="nav-count-utilities" class="font-mono text-[11px] text-zinc-500 tabular-nums">0</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+    <!-- File Paths & Loader Panel -->
+    <section class="bg-white border border-zinc-200 rounded-2xl p-5 shadow-xs space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold text-zinc-900">CSS Source Files</h2>
+          <p class="text-xs text-zinc-500 mt-0.5">
+            Enter relative/URL paths (when running on a local dev server) or browse local <code class="font-mono">.css</code> files directly.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="btn-load-demo"
+            type="button"
+            class="px-3.5 py-2 text-xs font-medium rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 transition-colors cursor-pointer"
+          >
+            Load Attached Demo
+          </button>
+          <button
+            id="btn-load-paths"
+            type="button"
+            class="px-4 py-2 text-xs font-semibold rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white transition-colors shadow-xs cursor-pointer flex items-center gap-1.5"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+              <path d="M16 16h5v5"></path>
+            </svg>
+            Load &amp; Map from Paths
+          </button>
+        </div>
+      </div>
+
+      <!-- 3 Path Inputs Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- 1. Master Color File -->
+        <div class="border border-zinc-200 rounded-xl p-3.5 bg-zinc-50/60 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="path-master" class="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-zinc-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="7" height="7" x="3" y="3" rx="1"></rect>
+                <rect width="7" height="7" x="14" y="3" rx="1"></rect>
+                <rect width="7" height="7" x="14" y="14" rx="1"></rect>
+                <rect width="7" height="7" x="3" y="14" rx="1"></rect>
+              </svg>
+              1. Master Color File
+            </label>
+            <span id="status-master" class="text-[11px] font-mono text-zinc-500 inline-flex items-center gap-1">Demo loaded</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input
+              id="path-master"
+              type="text"
+              value="./src/styles/colors.css"
+              placeholder="./colors.css"
+              class="flex-1 min-w-0 bg-white border border-zinc-300 rounded-lg px-2.5 py-1.5 text-xs font-mono text-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 focus:border-zinc-500"
+            />
+            <label
+              class="shrink-0 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-zinc-300 bg-white hover:bg-zinc-100 text-zinc-700 cursor-pointer transition-colors"
+              title="Pick local CSS file"
+            >
+              Browse
+              <input id="file-master" type="file" accept=".css,text/css" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 2. Theme File (index.css) -->
+        <div class="border border-zinc-200 rounded-xl p-3.5 bg-zinc-50/60 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="path-theme" class="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-zinc-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path>
+                <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path>
+                <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path>
+              </svg>
+              2. Theme File (index.css)
+            </label>
+            <span id="status-theme" class="text-[11px] font-mono text-zinc-500 inline-flex items-center gap-1">Demo loaded</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input
+              id="path-theme"
+              type="text"
+              value="./src/styles/index.css"
+              placeholder="./index.css"
+              class="flex-1 min-w-0 bg-white border border-zinc-300 rounded-lg px-2.5 py-1.5 text-xs font-mono text-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 focus:border-zinc-500"
+            />
+            <label
+              class="shrink-0 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-zinc-300 bg-white hover:bg-zinc-100 text-zinc-700 cursor-pointer transition-colors"
+              title="Pick local CSS file"
+            >
+              Browse
+              <input id="file-theme" type="file" accept=".css,text/css" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 3. Component / Utilities File -->
+        <div class="border border-zinc-200 rounded-xl p-3.5 bg-zinc-50/60 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="path-utilities" class="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-zinc-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+                <path d="m3.3 7 8.7 5 8.7-5"></path>
+                <path d="M12 22V12"></path>
+              </svg>
+              3. Component File (utilities.css)
+            </label>
+            <span id="status-utilities" class="text-[11px] font-mono text-zinc-500 inline-flex items-center gap-1">Demo loaded</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input
+              id="path-utilities"
+              type="text"
+              value="./src/styles/utilities.css"
+              placeholder="./utilities.css"
+              class="flex-1 min-w-0 bg-white border border-zinc-300 rounded-lg px-2.5 py-1.5 text-xs font-mono text-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 focus:border-zinc-500"
+            />
+            <label
+              class="shrink-0 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-zinc-300 bg-white hover:bg-zinc-100 text-zinc-700 cursor-pointer transition-colors"
+              title="Pick local CSS file"
+            >
+              Browse
+              <input id="file-utilities" type="file" accept=".css,text/css" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Error / Info Banner for fetch issues (monochrome with warning icon) -->
+      <div
+        id="loader-banner"
+        class="hidden rounded-xl border border-dashed border-zinc-400 bg-zinc-100 px-3.5 py-3 text-xs text-zinc-800"
+      ></div>
+    </section>
+
+    <!-- Filter & Inspection Controls -->
+    <section class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white border border-zinc-200 rounded-2xl p-4 shadow-xs">
+      <div class="flex-1 relative">
+        <svg
+          class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Filter by variable name, scope, raw value, or hex (e.g. --copper, primary, offer-theme)..."
+          class="w-full bg-zinc-50 border border-zinc-200 rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:bg-white"
+        />
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-700 cursor-pointer select-none">
+          <input id="toggle-theme-aliases" type="checkbox" checked class="rounded border-zinc-300 accent-zinc-900" />
+          <span>Show <code class="font-mono">@theme</code> aliases</span>
+        </label>
+
+        <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-700 cursor-pointer select-none">
+          <input id="toggle-unresolved-only" type="checkbox" class="rounded border-zinc-300 accent-zinc-900" />
+          <svg class="w-3.5 h-3.5 text-zinc-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
+            <path d="M12 9v4"></path>
+            <path d="M12 17h.01"></path>
+          </svg>
+          <span>Unresolved only</span>
+          <span id="unresolved-badge" class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-zinc-900 text-white hidden tabular-nums">0</span>
+        </label>
+
+        <div class="inline-flex rounded-xl border border-zinc-200 bg-zinc-50 p-0.5" role="group" aria-label="View mode">
+          <button
+            id="view-grid"
+            type="button"
+            class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white text-zinc-900 shadow-xs cursor-pointer"
+          >
+            Swatches
+          </button>
+          <button
+            id="view-table"
+            type="button"
+            class="px-3 py-1.5 text-xs font-medium rounded-lg text-zinc-600 hover:text-zinc-900 cursor-pointer"
+          >
+            Variable Map
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Rendered Output: 3 File Sections -->
+    <div id="sections-container" class="space-y-10 pb-16">
+      <!-- Populated dynamically by JavaScript -->
+    </div>
+  </main>
+
+  <!-- Token Detail Drawer / Modal -->
+  <div
+    id="detail-modal"
+    class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-zinc-950/40 backdrop-blur-[2px]"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modal-token-name"
+  >
+    <div class="bg-white border border-zinc-200 rounded-2xl shadow-xl max-w-lg w-full overflow-hidden">
+      <div id="modal-swatch-banner" class="h-28 w-full swatch-checker relative border-b border-zinc-200">
+        <div id="modal-swatch-fill" class="absolute inset-0"></div>
+        <button
+          id="modal-close"
+          type="button"
+          aria-label="Close token details"
+          class="absolute top-3 right-3 w-8 h-8 rounded-lg bg-white/90 hover:bg-white text-zinc-800 shadow-sm flex items-center justify-center cursor-pointer"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p id="modal-scope-label" class="text-[11px] font-mono text-zinc-500 truncate"></p>
+            <h3 id="modal-token-name" class="text-base font-mono font-semibold text-zinc-900 break-all mt-0.5"></h3>
+          </div>
+          <button
+            id="modal-copy-var"
+            type="button"
+            class="shrink-0 px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white cursor-pointer"
+          >
+            Copy var()
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-3">
+            <div class="text-[11px] text-zinc-500 mb-1">Computed Hex</div>
+            <div id="modal-hex" class="font-mono font-semibold text-zinc-900"></div>
+          </div>
+          <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-3">
+            <div class="text-[11px] text-zinc-500 mb-1">Computed CSS</div>
+            <div id="modal-rgb" class="font-mono text-zinc-800 break-all"></div>
+          </div>
+        </div>
+
+        <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-3 text-xs space-y-1.5">
+          <div class="text-[11px] font-medium text-zinc-500">Declared Raw Value</div>
+          <code id="modal-raw" class="block font-mono text-zinc-800 break-all"></code>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            Variable Resolution Chain
+          </div>
+          <div id="modal-chain" class="space-y-1.5 text-xs font-mono"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       EMBEDDED REFERENCE CSS (Attached colors.css, index.css, utilities.css)
+       Used as initial demo so the page renders accurately out of the box.
+       ===================================================================== -->
+  <script id="demo-master-css" type="text/plain">
+/* ============================================================================
+   1. FOUNDATION PALETTE
+   Raw brand shades belong here. Numeric shades map one-to-one into Tailwind.
+   ========================================================================= */
+
+:root {
+  /* Mist */
+  --mist: var(--mist-500);
+  --mist-500: oklch(96.115% 0.00011 271.152);
+
+  /* Ash */
+  --ash: var(--ash-500);
+  --ash-500: oklch(83.035% 0.01728 88.003);
+
+  /* Paper */
+  --paper: var(--paper-500);
+  --paper-muted: var(--paper-100);
+  --paper-fade: var(--paper-300);
+
+  --paper-50: oklch(100% 0 271.152);
+  --paper-100: oklch(99.7% 0 271.152);
+  --paper-200: oklch(99.4% 0 271.152);
+  --paper-300: oklch(98.8% 0 11.205);
+  --paper-400: oklch(98.5% 0 11.228);
+  --paper-500: oklch(98.2% 0 11.251);
+  --paper-600: oklch(94.6% 0 11.528);
+  --paper-700: oklch(90.7% 0 11.828);
+  --paper-800: oklch(87.0% 0 12.104);
+  --paper-900: oklch(83.0% 0 12.403);
+  --paper-950: oklch(79.2% 0 12.678);
+
+  /* Alpine Linen */
+  --alpine-linen: var(--alpine-linen-500);
+  --alpine-linen-muted: var(--alpine-linen-50);
+  --alpine-linen-fade: var(--alpine-linen-200);
+
+  --alpine-linen-50: oklch(95.529% 0.00689 88.611);
+  --alpine-linen-100: oklch(94.9% 0.00817 91.496);
+  --alpine-linen-200: oklch(94.073% 0.00854 84.498);
+  --alpine-linen-300: oklch(93.744% 0.00979 87.44);
+  --alpine-linen-400: oklch(93.441% 0.0098 87.44);
+  --alpine-linen-500: oklch(93.112% 0.01107 89.719);
+  --alpine-linen-600: oklch(86.11% 0.01001 87.449);
+  --alpine-linen-700: oklch(82.385% 0.01012 87.454);
+  --alpine-linen-800: oklch(78.852% 0.00991 93.626);
+  --alpine-linen-900: oklch(75.071% 0.00868 91.519);
+  --alpine-linen-950: oklch(71.325% 0.00788 80.616);
+
+  /* Nude Ember */
+  --nude-ember: var(--nude-ember-500);
+  --nude-ember-muted: var(--nude-ember-50);
+  --nude-ember-fade: var(--nude-ember-200);
+
+  --nude-ember-50: oklch(90.3% 0.0404 19.82);
+  --nude-ember-100: oklch(88.19% 0.0488 19.69);
+  --nude-ember-200: oklch(86.4% 0.0574 19.66);
+  --nude-ember-300: oklch(84.42% 0.0673 19.72);
+  --nude-ember-400: oklch(82.57% 0.075 19.82);
+  --nude-ember-500: oklch(80.63% 0.0853 20);
+  --nude-ember-600: oklch(74.58% 0.0785 20.09);
+  --nude-ember-700: oklch(68.39% 0.0716 20.19);
+  --nude-ember-800: oklch(61.96% 0.0632 20.32);
+  --nude-ember-900: oklch(55.46% 0.0559 20.51);
+  --nude-ember-950: oklch(48.8% 0.0482 18.95);
+
+  /* Bandana Red */
+  --bandana-red: var(--bandana-red-500);
+  --bandana-red-muted: var(--bandana-red-50);
+  --bandana-red-fade: var(--bandana-red-200);
+
+  --bandana-red-50: oklch(79.486% 0.07949 27.636);
+  --bandana-red-100: oklch(75.299% 0.09705 27.439);
+  --bandana-red-200: oklch(71.509% 0.11518 28.159);
+  --bandana-red-300: oklch(67.869% 0.13347 28.896);
+  --bandana-red-400: oklch(64.284% 0.15255 29.2);
+  --bandana-red-500: oklch(61.112% 0.16959 30.026);
+  --bandana-red-600: oklch(56.693% 0.15586 29.856);
+  --bandana-red-700: oklch(52.011% 0.1409 30.129);
+  --bandana-red-800: oklch(47.267% 0.12753 29.398);
+  --bandana-red-900: oklch(42.358% 0.11172 29.689);
+  --bandana-red-950: oklch(37.5% 0.09632 29.305);
+
+  /* Oxblood */
+  --oxblood: var(--oxblood-500);
+  --oxblood-muted: var(--oxblood-50);
+  --oxblood-fade: var(--oxblood-200);
+
+  --oxblood-50: oklch(69.448% 0.0434 356.823);
+  --oxblood-100: oklch(63.03% 0.0538 357.94);
+  --oxblood-200: oklch(56.52% 0.0649 359.03);
+  --oxblood-300: oklch(50.15% 0.075 1.01);
+  --oxblood-400: oklch(43.62% 0.0877 1.58);
+  --oxblood-500: oklch(37.2% 0.0993 4.1);
+  --oxblood-600: oklch(34.72% 0.0922 4.19);
+  --oxblood-700: oklch(32.17% 0.082 4.44);
+  --oxblood-800: oklch(29.63% 0.0748 3.29);
+  --oxblood-900: oklch(26.82% 0.0658 2.72);
+  --oxblood-950: oklch(24.3% 0.0559 3.66);
+
+  /* Oxidized Teal */
+  --oxidized-teal: var(--oxidized-teal-500);
+  --oxidized-teal-muted: var(--oxidized-teal-50);
+  --oxidized-teal-fade: var(--oxidized-teal-200);
+
+  --oxidized-teal-50: oklch(74.96% 0.041 214.65);
+  --oxidized-teal-100: oklch(69.79% 0.049 215.25);
+  --oxidized-teal-200: oklch(64.58% 0.0568 215.86);
+  --oxidized-teal-300: oklch(59.59% 0.0643 215.03);
+  --oxidized-teal-400: oklch(54.36% 0.0704 216.17);
+  --oxidized-teal-500: oklch(49.17% 0.0748 217.82);
+  --oxidized-teal-600: oklch(45.64% 0.0689 218.9);
+  --oxidized-teal-700: oklch(42.23% 0.0629 216.92);
+  --oxidized-teal-800: oklch(38.55% 0.0567 218.19);
+  --oxidized-teal-900: oklch(34.7% 0.0502 217.73);
+  --oxidized-teal-950: oklch(31.12% 0.0436 217.01);
+
+  /* Lake Forest */
+  --lake-forest: var(--lake-forest-500);
+  --lake-forest-muted: var(--lake-forest-50);
+  --lake-forest-fade: var(--lake-forest-200);
+
+  --lake-forest-50: oklch(66.287% 0.02518 157.442);
+  --lake-forest-100: oklch(58.922% 0.03132 158.234);
+  --lake-forest-200: oklch(51.426% 0.03691 157.484);
+  --lake-forest-300: oklch(43.692% 0.04288 156.575);
+  --lake-forest-400: oklch(35.974% 0.05097 154.703);
+  --lake-forest-500: oklch(27.726% 0.05667 152.427);
+  --lake-forest-600: oklch(25.984% 0.05193 152.019);
+  --lake-forest-700: oklch(24.195% 0.04646 153.471);
+  --lake-forest-800: oklch(22.733% 0.04333 152.355);
+  --lake-forest-900: oklch(20.876% 0.03769 154.41);
+  --lake-forest-950: oklch(19.003% 0.03243 154.093);
+
+  /* Lodge Yellow */
+  --lodge-yellow: var(--lodge-yellow-500);
+  --lodge-yellow-muted: var(--lodge-yellow-50);
+  --lodge-yellow-fade: var(--lodge-yellow-200);
+
+  --lodge-yellow-50: oklch(94.57% 0.091 96.98);
+  --lodge-yellow-100: oklch(93.48% 0.1072 96.52);
+  --lodge-yellow-200: oklch(92.62% 0.1232 96.73);
+  --lodge-yellow-300: oklch(91.5% 0.1367 96.68);
+  --lodge-yellow-400: oklch(90.73% 0.1485 96.52);
+  --lodge-yellow-500: oklch(89.78% 0.1586 95.79);
+  --lodge-yellow-600: oklch(82.97% 0.1461 95.69);
+  --lodge-yellow-700: oklch(75.93% 0.1333 96.09);
+  --lodge-yellow-800: oklch(68.83% 0.1195 95.91);
+  --lodge-yellow-900: oklch(61.53% 0.106 95.78);
+  --lodge-yellow-950: oklch(54.01% 0.0921 95.6);
+
+  /* Whiskey Sour */
+  --whiskey-sour: var(--whiskey-sour-500);
+  --whiskey-sour-muted: var(--whiskey-sour-50);
+  --whiskey-sour-fade: var(--whiskey-sour-200);
+
+  --whiskey-sour-50: oklch(91.803% 0.025 75.206);
+  --whiskey-sour-100: oklch(90.124% 0.03135 75.156);
+  --whiskey-sour-200: oklch(88.385% 0.03603 75.486);
+  --whiskey-sour-300: oklch(86.926% 0.0418 76.678);
+  --whiskey-sour-400: oklch(85.181% 0.0465 76.75);
+  --whiskey-sour-500: oklch(83.522% 0.0518 75.687);
+  --whiskey-sour-600: oklch(77.172% 0.04703 74.596);
+  --whiskey-sour-700: oklch(70.871% 0.04375 76.539);
+  --whiskey-sour-800: oklch(64.24% 0.03876 75.287);
+  --whiskey-sour-900: oklch(57.407% 0.03481 74.901);
+  --whiskey-sour-950: oklch(50.615% 0.03002 76.487);
+
+  /* Copper */
+  --copper: var(--copper-500);
+  --copper-muted: var(--copper-50);
+  --copper-fade: var(--copper-200);
+
+  --copper-50: oklch(76.71% 0.0458 46.64);
+  --copper-100: oklch(71.79% 0.0558 47.92);
+  --copper-200: oklch(66.98% 0.0666 47.2);
+  --copper-300: oklch(62.16% 0.0778 46.56);
+  --copper-400: oklch(57.36% 0.0894 45.9);
+  --copper-500: oklch(52.61% 0.1011 45.09);
+  --copper-600: oklch(48.82% 0.0933 44.32);
+  --copper-700: oklch(44.98% 0.0839 45.65);
+  --copper-800: oklch(41.04% 0.0757 44.72);
+  --copper-900: oklch(37.03% 0.0658 46.59);
+  --copper-950: oklch(32.87% 0.0571 45.42);
+
+  /* Cowboy Umber */
+  --cowboy-umber: var(--cowboy-umber-500);
+  --cowboy-umber-muted: var(--cowboy-umber-50);
+  --cowboy-umber-fade: var(--cowboy-umber-200);
+
+  --cowboy-umber-50: oklch(69.42% 0.0172 32.03);
+  --cowboy-umber-100: oklch(62.99% 0.0204 34.3);
+  --cowboy-umber-200: oklch(56.19% 0.0248 31.86);
+  --cowboy-umber-300: oklch(49.41% 0.0288 33.63);
+  --cowboy-umber-400: oklch(42.33% 0.0356 31.45);
+  --cowboy-umber-500: oklch(35.13% 0.0409 33.02);
+  --cowboy-umber-600: oklch(32.84% 0.0368 32.17);
+  --cowboy-umber-700: oklch(30.48% 0.033 33.88);
+  --cowboy-umber-800: oklch(28.22% 0.0307 35.32);
+  --cowboy-umber-900: oklch(25.8% 0.0263 34.53);
+  --cowboy-umber-950: oklch(23.32% 0.0217 33.36);
+
+  /* Smoke */
+  --smoke: var(--smoke-500);
+  --smoke-muted: var(--smoke-50);
+  --smoke-fade: var(--smoke-200);
+
+  --smoke-50: oklch(69.02% 0.0049 134.86);
+  --smoke-100: oklch(62.33% 0.0057 145.51);
+  --smoke-200: oklch(55.51% 0.0071 137.78);
+  --smoke-300: oklch(48.51% 0.0073 137.79);
+  --smoke-400: oklch(41.12% 0.0097 139.44);
+  --smoke-500: oklch(33.51% 0.0102 139.44);
+  --smoke-600: oklch(31.27% 0.0082 137.81);
+  --smoke-700: oklch(29.27% 0.0083 137.81);
+  --smoke-800: oklch(26.86% 0.007 145.38);
+  --smoke-900: oklch(24.77% 0.0071 145.36);
+  --smoke-950: oklch(22.35% 0.0049 145.41);
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-mist: var(--mist);
+  --color-ash: var(--ash);
+  --color-paper: var(--paper);
+  --color-paper-muted: var(--paper-muted);
+  --color-paper-fade: var(--paper-fade);
+  --color-alpine-linen: var(--alpine-linen);
+  --color-nude-ember: var(--nude-ember);
+  --color-bandana-red: var(--bandana-red);
+  --color-oxblood: var(--oxblood);
+  --color-oxidized-teal: var(--oxidized-teal);
+  --color-lake-forest: var(--lake-forest);
+  --color-lodge-yellow: var(--lodge-yellow);
+  --color-whiskey-sour: var(--whiskey-sour);
+  --color-copper: var(--copper);
+  --color-cowboy-umber: var(--cowboy-umber);
+  --color-smoke: var(--smoke);
+}
+  </script>
+
+  <script id="demo-theme-css" type="text/plain">
+@theme inline {
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-emphasis: var(--copper);
+  --color-emphasis-foreground: var(--alpine-linen);
+  --color-error: var(--bandana-red);
+  --color-error-foreground: var(--alpine-linen-muted);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-input: var(--input);
+  --color-input-foreground: var(--foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+}
+
+:root {
+  --foreground: oklch(0.3569 0.0491 155.2226);
+  --background: oklch(0.8611 0.0101 87.4781);
+
+  --primary: oklch(0.3569 0.0491 155.2226);
+  --primary-foreground: oklch(0.9311 0.0112 89.7258);
+
+  --secondary: oklch(0.3351 0.0102 139.4366);
+  --secondary-foreground: oklch(0.9311 0.0112 89.7258);
+
+  --accent: oklch(0.6974 0.0223 156.5999);
+  --accent-foreground: oklch(0.9311 0.0112 89.7258);
+
+  --emphasis: var(--copper);
+  --emphasis-foreground: var(--alpine-linen);
+
+  --error: var(--bandana-red);
+  --error-foreground: var(--alpine-linen-muted);
+
+  --popover: oklch(0.9584 0.0029 84.5591);
+  --popover-foreground: oklch(0.3569 0.0491 155.2226);
+
+  --card: oklch(0.946 0.0041 91.4475);
+  --card-foreground: oklch(0.3569 0.0491 155.2226);
+
+  --muted: oklch(0.8611 0.0101 87.4781);
+  --muted-foreground: oklch(0.4638 0.0396 156.4351);
+
+  --input: oklch(0.9584 0.0029 84.5591);
+  --input-foreground: oklch(0.3569 0.0491 155.2226);
+
+  --chart-1: oklch(0.8978 0.1586 95.7864);
+  --chart-2: oklch(0.8063 0.0853 19.9987);
+  --chart-3: oklch(0.6111 0.1696 30.044);
+  --chart-4: oklch(0.4917 0.0748 217.824);
+  --chart-5: oklch(0.3513 0.0409 33.015);
+
+  --ring: oklch(0.9859 0.0011 17.178);
+
+  --sidebar: oklch(0.8893 0.0075 80.7199);
+  --sidebar-foreground: oklch(0.3569 0.0491 155.2226);
+
+  --sidebar-primary: oklch(0.3569 0.0491 155.2226);
+  --sidebar-primary-foreground: oklch(0.9311 0.0112 89.7258);
+
+  --sidebar-accent: oklch(0.9163 0.0058 84.5672);
+  --sidebar-accent-foreground: oklch(0.3569 0.0491 155.2226);
+
+  --sidebar-border: oklch(0.3569 0.0491 155.2226);
+  --sidebar-ring: oklch(0.9726 0.0026 106.4485);
+
+  --shadow-card: 0 4px 20px -2px var(--paper-700);
+
+  --destructive: oklch(0.3513 0.0409 33.015);
+  --destructive-foreground: oklch(0.9851 0 0);
+
+  --border: oklch(0.3569 0.0491 155.2226);
+
+  /* Calendar date status colors. */
+  --calendar-date-foreground: var(--color-primary-foreground);
+  --calendar-date-muted-foreground: color-mix(in srgb, var(--color-primary-foreground) 45%, transparent);
+  --calendar-date-disabled-foreground: color-mix(in srgb, var(--color-primary-foreground) 20%, transparent);
+  --calendar-date-selected-bg: var(--button-primary-foreground);
+  --calendar-date-selected-foreground: var(--button-primary);
+  --calendar-date-range-bg: color-mix(in srgb, var(--color-emphasis) 10%, transparent);
+  --calendar-date-restricted-foreground: var(--color-emphasis);
+  --calendar-date-restricted-ring: color-mix(in srgb, var(--color-emphasis) 35%, transparent);
+  --calendar-date-hover-bg: var(--color-emphasis);
+  --calendar-date-hover-cell-bg: color-mix(in srgb, var(--color-primary-foreground) 10%, transparent);
+  --calendar-date-hover-foreground: var(--color-paper);
+  --calendar-date-rate-foreground: color-mix(in srgb, var(--color-primary-foreground) 65%, transparent);
+  --calendar-date-rate-unavailable-foreground: color-mix(in srgb, var(--color-primary-foreground) 30%, transparent);
+  --calendar-date-focus-ring: var(--color-emphasis);
+  --calendar-date-ring-offset-bg: var(--color-primary);
+  --calendar-tooltip-bg: var(--color-primary-foreground);
+  --calendar-tooltip-foreground: var(--color-primary);
+}
+  </script>
+
+  <script id="demo-utilities-css" type="text/plain">
+:root {
+  --button-primary: var(--color-foreground);
+  --button-primary-foreground: var(--color-primary);
+  --color-button-primary-hover: oklch(58.922% 0.03132 158.234);
+
+  --button-secondary: var(--secondary-foreground);
+  --button-secondary-foreground: var(--secondary);
+  --button-secondary-hover: color-mix(in srgb, var(--secondary-foreground) 50%, 50% black);
+
+  --reference-button-secondary-hover: var(--button-secondary-hover);
+}
+
+@theme {
+  --radius-btn-xs: 10px;
+  --radius-btn-sm: 12px;
+  --radius-btn: 14px;
+  --color-button-primary: oklch(98.2% 0.00 11.251);
+  --color-button-primary-foreground: oklch(27.726% 0.05667 152.427);
+  --color-button-primary-hover: oklch(58.922% 0.03132 158.234);
+
+  --color-button-secondary: oklch(93.112% 0.01107 89.719);
+  --color-button-secondary-foreground: oklch(27.726% 0.05667 152.427);
+  --color-button-secondary-hover: oklch(94.9% 0.00817 91.496);
+}
+
+@utility control-color-dark {
+  --bg: var(--lake-forest);
+  --fg: var(--paper);
+  --border: var(--lake-forest);
+}
+@utility control-color-light {
+  --bg: var(--paper);
+  --fg: var(--lake-forest);
+  --border: var(--paper);
+}
+@utility control-color-alpine-linen {
+  --bg: var(--alpine-linen);
+  --fg: var(--lake-forest);
+  --border: var(--alpine-linen-fade);
+}
+@utility control-color-cowboy-umber {
+  --bg: var(--cowboy-umber);
+  --fg: var(--alpine-linen);
+  --border: var(--cowboy-umber-fade);
+}
+@utility control-color-smoke {
+  --bg: var(--smoke);
+  --fg: var(--paper);
+  --border: var(--smoke-fade);
+}
+@utility control-color-lake-forest {
+  --bg: var(--lake-forest);
+  --fg: var(--alpine-linen);
+  --border: var(--lake-forest-fade);
+}
+@utility control-color-copper {
+  --bg: var(--copper);
+  --fg: var(--alpine-linen-200);
+  --border: var(--copper-fade);
+}
+@utility control-color-oxblood {
+  --bg: var(--oxblood);
+  --fg: var(--alpine-linen-200);
+  --border: var(--oxblood-fade);
+}
+@utility control-color-oxidized-teal {
+  --bg: var(--oxidized-teal);
+  --fg: var(--paper);
+  --border: var(--oxidized-teal-fade);
+}
+@utility control-color-bandana-red {
+  --bg: var(--bandana-red);
+  --fg: var(--paper);
+  --border: var(--bandana-red-fade);
+}
+@utility control-color-whiskey-sour {
+  --bg: var(--whiskey-sour);
+  --fg: var(--cowboy-umber);
+  --border: var(--whiskey-sour-fade);
+}
+@utility control-color-lodge-yellow {
+  --bg: var(--lodge-yellow);
+  --fg: var(--lake-forest);
+  --border: var(--lodge-yellow-fade);
+}
+@utility control-color-nude-ember {
+  --bg: var(--nude-ember);
+  --fg: var(--lake-forest);
+  --border: var(--nude-ember-fade);
+}
+@utility control-color-paper {
+  --bg: var(--paper);
+  --fg: var(--smoke);
+  --border: var(--smoke-fade);
+}
+
+@utility focus-default {
+  --button-bg: var(--secondary);
+  --button-fg: var(--secondary-foreground);
+  --icon-bg: var(--secondary-foreground);
+  --icon-fg: var(--secondary);
+  --invert-bg: var(--secondary-foreground);
+  --invert-fg: var(--secondary);
+}
+@utility focus-hover {
+  --button-bg: var(--accent-foreground);
+  --button-fg: var(--accent);
+  --icon-bg: var(--accent);
+  --icon-fg: var(--accent-foreground);
+  --invert-bg: var(--accent-foreground);
+  --invert-fg: var(--muted-foreground);
+}
+@utility focus-active {
+  --button-bg: var(--accent);
+  --button-fg: var(--paper);
+  --icon-bg: var(--paper);
+  --icon-fg: var(--accent);
+  --invert-bg: var(--accent-foreground);
+  --invert-fg: var(--accent);
+}
+@utility focus-disabled {
+  --button-bg: transparent;
+  --button-fg: transparent;
+  --icon-bg: var(--secondary);
+  --icon-fg: var(--secondary-foreground);
+  --invert-bg: var(--alpine-linen-muted);
+  --invert-fg: var(--smoke-fade);
+}
+
+@layer components {
+  [data-offer-theme="ride-easy"] {
+    --offer-bg: #ffffff;
+    --offer-border: var(--smoke);
+    --offer-fg: var(--smoke);
+    --rate-fg: var(--smoke);
+    --offer-eyebrow-color: var(--bandana-red);
+    --offer-accent: var(--smoke);
+    --offer-callout-bg: transparent;
+    --offer-callout-fg: transparent;
+    --offer-input-bg: var(--paper);
+    --offer-input-fg: var(--smoke);
+    --offer-error-fg: var(--bandana-red);
+    --panel-bg: #f2f2f2;
+    --panel-border: var(--smoke);
+    --ticket-bg: #ffffff;
+    --ticket-border: rgba(52, 56, 51, 0.12);
+    --text-primary: #221c18;
+    --text-secondary: #73716d;
+    --close-btn: var(--smoke);
+  }
+
+  [data-offer-theme="plan-ahead"] {
+    --offer-bg: var(--mist);
+    --offer-border: var(--smoke);
+    --offer-fg: var(--black);
+    --rate-fg: var(--black);
+    --offer-eyebrow-color: var(--smoke);
+    --offer-accent: var(--smoke);
+    --offer-callout-bg: transparent;
+    --offer-callout-fg: transparent;
+    --offer-input-bg: #ffffff;
+    --offer-input-fg: var(--smoke);
+    --offer-error-fg: var(--oxblood);
+    --panel-bg: #f2f2f2;
+    --panel-border: var(--smoke);
+    --ticket-bg: #ffffff;
+    --ticket-border: rgba(52, 56, 51, 0.15);
+    --text-primary: #000000;
+    --text-secondary: #73716d;
+    --close-btn: var(--smoke);
+  }
+
+  [data-offer-theme="stay-while"] {
+    --offer-bg: var(--smoke);
+    --offer-border: var(--alpine-linen);
+    --offer-fg: var(--alpine-linen);
+    --rate-fg: var(--alpine-linen);
+    --offer-eyebrow-color: var(--alpine-linen);
+    --offer-accent: var(--alpine-linen);
+    --offer-callout-bg: transparent;
+    --offer-callout-fg: transparent;
+    --offer-input-bg: var(--alpine-linen);
+    --offer-input-fg: var(--smoke);
+    --offer-error-fg: var(--whiskey-sour);
+    --panel-bg: #343833;
+    --panel-border: var(--alpine-linen);
+    --ticket-bg: #272b26;
+    --ticket-border: rgba(235, 232, 224, 0.25);
+    --text-primary: var(--alpine-linen);
+    --text-secondary: rgba(235, 232, 224, 0.72);
+    --close-btn: var(--alpine-linen);
+  }
+
+  [data-offer-theme="sunup"] {
+    --offer-bg: var(--alpine-linen);
+    --offer-border: var(--copper);
+    --offer-fg: var(--copper);
+    --rate-fg: var(--copper);
+    --offer-eyebrow-color: var(--oxblood);
+    --offer-accent: var(--copper);
+    --offer-callout-bg: transparent;
+    --offer-callout-fg: transparent;
+    --offer-input-bg: #ffffff;
+    --offer-input-fg: var(--copper);
+    --offer-error-fg: var(--oxblood);
+    --panel-bg: var(--alpine-linen);
+    --panel-border: var(--copper);
+    --ticket-bg: #faf8f5;
+    --ticket-border: rgba(154, 86, 54, 0.25);
+    --text-primary: var(--oxblood);
+    --text-secondary: var(--copper);
+    --close-btn: var(--copper);
+  }
+
+  [data-offer-theme="outfit"] {
+    --offer-bg: var(--lake-forest);
+    --offer-border: var(--nude-ember);
+    --offer-fg: var(--nude-ember);
+    --rate-fg: var(--nude-ember);
+    --offer-eyebrow-color: var(--nude-ember);
+    --offer-accent: var(--nude-ember);
+    --offer-callout-bg: var(--nude-ember);
+    --offer-callout-fg: var(--lake-forest);
+    --offer-input-bg: var(--alpine-linen);
+    --offer-input-fg: var(--lake-forest);
+    --offer-error-fg: var(--rose-200);
+    --panel-bg: var(--lake-forest);
+    --panel-border: var(--nude-ember);
+    --ticket-bg: #153c22;
+    --ticket-border: rgba(242, 170, 169, 0.25);
+    --text-primary: var(--alpine-linen);
+    --text-secondary: rgba(235, 232, 224, 0.75);
+    --close-btn: var(--nude-ember);
+  }
+}
+
+.rc-page {
+  --rc-ink: var(--lake-forest);
+  --rc-paper: var(--paper);
+  --rc-free: var(--lake-forest-fade);
+  --rc-kept: var(--copper);
+  --rc-locked: var(--oxblood);
+  --rc-line: color-mix(in oklab, var(--lake-forest) 18%, transparent);
+}
+
+.rc-production-page {
+  --rc-ink: var(--card-foreground, var(--foreground));
+  --rc-paper: var(--card, var(--background));
+  --rc-free: var(--muted-foreground, var(--foreground));
+  --rc-kept: var(--accent, var(--primary));
+  --rc-locked: var(--destructive, var(--bandana-red));
+  --rc-line: color-mix(in oklab, var(--border, var(--foreground)) 28%, transparent);
+}
+
+@layer components {
+  [data-card-theme="paper"] {
+    --card-bg: var(--paper);
+    --card-border: var(--lake-forest);
+    --card-title: var(--lake-forest);
+    --card-text: var(--lake-forest);
+    --card-accent: var(--lake-forest-300);
+    --card-pill: var(--lake-forest-300);
+    --card-placeholder-text: color-mix(in srgb, var(--cowboy-umber) 45%, transparent);
+    --card-badge-bg: color-mix(in srgb, var(--lake-forest) 90%, transparent);
+    --card-badge-text: var(--paper);
+    --card-badge-icon: var(--nude-ember);
+    --card-focus-ring: var(--copper);
+  }
+
+  [data-card-theme="copper"] {
+    --card-bg: var(--alpine-linen);
+    --card-border: var(--alpine-linen);
+    --card-title: var(--smoke);
+    --card-text: var(--smoke);
+    --card-accent: color-mix(in srgb, var(--smoke) 78%, black);
+    --card-pill: var(--smoke);
+    --card-placeholder-text: color-mix(in srgb, var(--smoke) 45%, transparent);
+    --card-badge-bg: color-mix(in srgb, var(--smoke) 90%, transparent);
+    --card-badge-text: var(--paper);
+    --card-badge-icon: var(--copper);
+    --card-focus-ring: var(--cowboy-umber);
+  }
+
+  [data-card-theme="lake-forest"] {
+    --card-bg: var(--lake-forest);
+    --card-border: var(--lake-forest);
+    --card-title: var(--paper);
+    --card-text: var(--paper);
+    --card-accent: var(--alpine-linen);
+    --card-pill: var(--paper);
+    --card-placeholder-text: color-mix(in srgb, var(--paper) 45%, transparent);
+    --card-badge-bg: color-mix(in srgb, var(--paper) 90%, transparent);
+    --card-badge-text: var(--lake-forest);
+    --card-badge-icon: var(--lake-forest);
+    --card-focus-ring: var(--alpine-linen);
+  }
+}
+  </script>
+
+  <script>
+    /**
+     * =========================================================================
+     * CSS TOKEN & COLOR VARIABLE INSPECTOR ENGINE
+     * =========================================================================
+     * 1. Parses 3 CSS files (Master Colors, Theme, Component/Utilities) into
+     *    scoped custom-property declarations.
+     * 2. Builds a unified global variable table (:root + @theme + @theme inline)
+     *    so cross-file references resolve accurately in the browser.
+     * 3. Resolves OKLCH, color-mix(), hex, rgb(), and var() chains natively
+     *    via a live DOM probe + 1x1 canvas pixel sampler.
+     */
+    const ICONS = {
+      master: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg>`,
+      theme: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path></svg>`,
+      utilities: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path></svg>`,
+      alert: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>`,
+      check: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>`,
+      columns: `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M12 3v18"></path></svg>`,
+    };
+
+    const FILE_META = [
+      {
+        key: 'master',
+        num: '01',
+        title: 'Master Color Palette',
+        subtitle: 'Foundation brand shades & Tailwind color aliases',
+        icon: ICONS.master,
+        sectionId: 'section-master',
+      },
+      {
+        key: 'theme',
+        num: '02',
+        title: 'Theme Layer (index.css)',
+        subtitle: 'Semantic roles, surface/ink pairs & calendar status tokens',
+        icon: ICONS.theme,
+        sectionId: 'section-theme',
+      },
+      {
+        key: 'utilities',
+        num: '03',
+        title: 'Component & Utilities Layer',
+        subtitle: 'Button tokens, control palettes, focus states & offer/card themes',
+        icon: ICONS.utilities,
+        sectionId: 'section-utilities',
+      },
+    ];
+
+    const state = {
+      sources: {
+        master: { label: 'colors.css (Demo)', css: '' },
+        theme: { label: 'index.css (Demo)', css: '' },
+        utilities: { label: 'utilities.css (Demo)', css: '' },
+      },
+      parsed: {
+        master: [],
+        theme: [],
+        utilities: [],
+      },
+      globalMap: new Map(), // --varName -> { value, fileKey, scope }
+      search: '',
+      includeThemeAliases: true,
+      unresolvedOnly: false,
+      viewMode: 'grid', // 'grid' | 'table'
+    };
+
+    // Reusable 1x1 canvas for converting any browser-resolved CSS color (oklch, oklab, color-mix, etc.) to sRGB Hex
+    const sampleCanvas = document.createElement('canvas');
+    sampleCanvas.width = 1;
+    sampleCanvas.height = 1;
+    const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+
+    /**
+     * Strip CSS block comments while preserving line structure.
+     */
+    function stripCssComments(css) {
+      return String(css || '').replace(/\/\*[\s\S]*?\*\//g, '');
+    }
+
+    /**
+     * Normalize a selector stack into a clean scope label (unwrapping @layer blocks).
+     */
+    function normalizeScopeLabel(stack) {
+      const meaningful = stack
+        .map((s) => s.replace(/\s+/g, ' ').trim())
+        .filter((s) => s && !/^@layer\b/i.test(s) && !/^@media\b/i.test(s) && !/^@supports\b/i.test(s));
+      if (meaningful.length === 0) return ':root';
+      return meaningful.join(' › ');
+    }
+
+    /**
+     * Determine whether a scope contributes to the global :root/@theme namespace.
+     */
+    function isGlobalScope(scope) {
+      return scope === ':root' || /^@theme(\s+inline)?$/i.test(scope);
+    }
+
+    /**
+     * Heuristic filter to skip non-color custom properties (radii, fonts, spacing, shadows).
+     */
+    function isLikelyNonColorToken(name, rawValue) {
+      const n = name.toLowerCase();
+      const v = rawValue.trim().toLowerCase();
+
+      if (n.includes('*') || v === 'initial' || v === 'unset') return true;
+      if (/^--(font|radius|spacing|text-size|leading|tracking|duration|ease|z-|shadow|border-btn|rate-card-radius|rate-overlay|rate-primary-font|rate-secondary-font|ap-.*(radius|padding|height|width))/.test(n)) {
+        return true;
+      }
+      if (/^\d+(\.\d+)?(px|rem|em|%|vh|vw|dvh|ms|s|ch)$/.test(v)) return true;
+      if (/^["'].*["']/.test(v) || /\b(serif|sans-serif|monospace)\b/.test(v)) return true;
+      if (/^\d+px\s+\d+px/.test(v)) return true; // box-shadow shorthand
+      return false;
+    }
+
+    /**
+     * Parse all custom property declarations from a CSS string, preserving scope.
+     */
+    function parseCssDeclarations(css, fileKey) {
+      const clean = stripCssComments(css);
+      const results = [];
+      const stack = [];
+      let buffer = '';
+      let inString = null;
+      let parenDepth = 0;
+
+      const flushDeclaration = (stmt) => {
+        const trimmed = stmt.trim();
+        if (!trimmed.startsWith('--')) return;
+        const colonIdx = trimmed.indexOf(':');
+        if (colonIdx === -1) return;
+
+        const name = trimmed.slice(0, colonIdx).trim();
+        const rawValue = trimmed.slice(colonIdx + 1).replace(/\s+/g, ' ').trim();
+        if (!name || !rawValue || isLikelyNonColorToken(name, rawValue)) return;
+
+        const scope = normalizeScopeLabel(stack);
+        results.push({
+          fileKey,
+          scope,
+          name,
+          rawValue,
+          isGlobal: isGlobalScope(scope),
+          isThemeAlias: /^@theme(\s+inline)?$/i.test(scope),
+        });
+      };
+
+      for (let i = 0; i < clean.length; i++) {
+        const ch = clean[i];
+
+        if (inString) {
+          buffer += ch;
+          if (ch === inString && clean[i - 1] !== '\\') inString = null;
+          continue;
+        }
+
+        if (ch === '"' || ch === "'") {
+          inString = ch;
+          buffer += ch;
+          continue;
+        }
+
+        if (ch === '(') {
+          parenDepth++;
+          buffer += ch;
+          continue;
+        }
+        if (ch === ')') {
+          parenDepth = Math.max(0, parenDepth - 1);
+          buffer += ch;
+          continue;
+        }
+
+        if (ch === '{' && parenDepth === 0) {
+          stack.push(buffer.trim());
+          buffer = '';
+          continue;
+        }
+
+        if (ch === '}' && parenDepth === 0) {
+          if (buffer.trim()) flushDeclaration(buffer);
+          buffer = '';
+          stack.pop();
+          continue;
+        }
+
+        if (ch === ';' && parenDepth === 0) {
+          flushDeclaration(buffer);
+          buffer = '';
+          continue;
+        }
+
+        buffer += ch;
+      }
+
+      return results;
+    }
+
+    /**
+     * Extract all direct var(--name) references from a CSS value string.
+     */
+    function extractVarReferences(value) {
+      const refs = [];
+      const re = /var\(\s*(--[a-zA-Z0-9_-]+)/g;
+      let match;
+      while ((match = re.exec(value)) !== null) {
+        refs.push(match[1]);
+      }
+      return refs;
+    }
+
+    /**
+     * Trace upstream var() references across local scope and the unified global map.
+     */
+    function traceVariableChain(rawValue, localScopeMap) {
+      const chain = [];
+      const visited = new Set();
+      const queue = extractVarReferences(rawValue);
+
+      while (queue.length > 0 && chain.length < 16) {
+        const varName = queue.shift();
+        if (visited.has(varName)) continue;
+        visited.add(varName);
+
+        const localDef = localScopeMap.get(varName);
+        const globalDef = state.globalMap.get(varName);
+        const def = localDef || globalDef;
+
+        if (!def) {
+          chain.push({
+            varName,
+            missing: true,
+            rawValue: 'Not defined in loaded CSS files',
+            fileKey: null,
+            scope: null,
+          });
+          continue;
+        }
+
+        chain.push({
+          varName,
+          missing: false,
+          rawValue: def.rawValue,
+          fileKey: def.fileKey,
+          scope: def.scope,
+        });
+
+        for (const nextRef of extractVarReferences(def.rawValue)) {
+          if (!visited.has(nextRef)) queue.push(nextRef);
+        }
+      }
+
+      return chain;
+    }
+
+    /**
+     * Sample any browser-computed CSS color string via a 1x1 canvas to extract sRGB Hex & luminance.
+     */
+    function sampleColorToHex(computedCss) {
+      if (!computedCss || computedCss === 'transparent') {
+        return { hex: 'TRANSPARENT', isLight: true, alpha: 0 };
+      }
+
+      try {
+        sampleCtx.clearRect(0, 0, 1, 1);
+        sampleCtx.fillStyle = '#000000';
+        sampleCtx.fillStyle = computedCss;
+        sampleCtx.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = sampleCtx.getImageData(0, 0, 1, 1).data;
+
+        const toHex = (n) => n.toString(16).padStart(2, '0').toUpperCase();
+        const alphaPct = Math.round((a / 255) * 100);
+        const hex =
+          a === 0
+            ? 'TRANSPARENT'
+            : a < 255
+              ? `#${toHex(r)}${toHex(g)}${toHex(b)} (${alphaPct}%)`
+              : `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+
+        // Relative perceived luminance blended over white checkerboard for pill readability
+        const af = a / 255;
+        const br = r * af + 244 * (1 - af);
+        const bg = g * af + 244 * (1 - af);
+        const bb = b * af + 245 * (1 - af);
+        const luminance = (0.299 * br + 0.587 * bg + 0.114 * bb) / 255;
+
+        return { hex, isLight: luminance > 0.62, alpha: af };
+      } catch {
+        return { hex: 'N/A', isLight: true, alpha: 1 };
+      }
+    }
+
+    /**
+     * Parse all 3 CSS files, inject variables into the live browser sandbox,
+     * compute exact rendered colors, and re-render all 3 sections.
+     */
+    function analyzeAllFiles() {
+      state.globalMap.clear();
+
+      const rawByFile = {
+        master: parseCssDeclarations(state.sources.master.css, 'master'),
+        theme: parseCssDeclarations(state.sources.theme.css, 'theme'),
+        utilities: parseCssDeclarations(state.sources.utilities.css, 'utilities'),
+      };
+
+      // Populate unified global variable map in cascade order (master -> theme -> utilities)
+      for (const key of ['master', 'theme', 'utilities']) {
+        for (const decl of rawByFile[key]) {
+          if (decl.isGlobal) {
+            state.globalMap.set(decl.name, decl);
+          }
+        }
+      }
+
+      // Inject all global variables onto #css-probe-sandbox so browser computes var(), oklch(), color-mix()
+      const styleEl = document.getElementById('injected-token-styles');
+      const globalDeclsCss = Array.from(state.globalMap.entries())
+        .map(([k, d]) => `  ${k}: ${d.rawValue};`)
+        .join('\n');
+      styleEl.textContent = `#css-probe-sandbox {\n${globalDeclsCss}\n}`;
+
+      const sandbox = document.getElementById('css-probe-sandbox');
+      sandbox.innerHTML = '';
+
+      // Resolve every token in its exact scope context
+      for (const key of ['master', 'theme', 'utilities']) {
+        const decls = rawByFile[key];
+        const byScope = new Map();
+
+        for (const d of decls) {
+          if (!byScope.has(d.scope)) byScope.set(d.scope, []);
+          byScope.get(d.scope).push(d);
+        }
+
+        const resolvedList = [];
+
+        for (const [scope, scopeDecls] of byScope.entries()) {
+          const scopeEl = document.createElement('div');
+          const localScopeMap = new Map();
+
+          for (const d of scopeDecls) {
+            localScopeMap.set(d.name, d);
+            if (!d.isGlobal) {
+              scopeEl.style.setProperty(d.name, d.rawValue);
+            }
+          }
+
+          sandbox.appendChild(scopeEl);
+
+          for (const d of scopeDecls) {
+            const chain = traceVariableChain(d.rawValue, localScopeMap);
+            const hasMissingRef = chain.some((step) => step.missing);
+
+            const probe = document.createElement('div');
+            // Sentinel fallback lets us detect whether the browser actually resolved a valid color
+            const sentinel = 'rgb(1, 2, 3)';
+            probe.style.backgroundColor = sentinel;
+            probe.style.setProperty('--__probe_val', d.rawValue);
+            probe.style.backgroundColor = 'var(--__probe_val)';
+            scopeEl.appendChild(probe);
+
+            const computed = getComputedStyle(probe).backgroundColor;
+            const isExplicitTransparent = d.rawValue.trim().toLowerCase() === 'transparent';
+            const isValidColor =
+              Boolean(computed) &&
+              computed !== sentinel &&
+              (isExplicitTransparent || computed !== 'rgba(0, 0, 0, 0)' || /color-mix|rgba|transparent/i.test(d.rawValue)) &&
+              !hasMissingRef;
+
+            const sampled = isValidColor
+              ? sampleColorToHex(computed)
+              : { hex: 'UNRESOLVED', isLight: true, alpha: 0 };
+
+            resolvedList.push({
+              ...d,
+              chain,
+              computedCss: isValidColor ? computed : 'Unresolved',
+              hex: sampled.hex,
+              isLight: sampled.isLight,
+              isValidColor,
+              hasWarning: hasMissingRef || !isValidColor,
+            });
+          }
+        }
+
+        state.parsed[key] = resolvedList;
+      }
+
+      renderAllSections();
+    }
+
+    /**
+     * Group tokens inside a file by CSS scope.
+     */
+    function groupTokensForFile(tokens) {
+      const groups = new Map();
+
+      for (const t of tokens) {
+        if (!state.includeThemeAliases && t.isThemeAlias) continue;
+        if (state.unresolvedOnly && !t.hasWarning) continue;
+
+        if (state.search) {
+          const q = state.search.toLowerCase();
+          const hay = `${t.name} ${t.rawValue} ${t.scope} ${t.hex} ${t.computedCss}`.toLowerCase();
+          if (!hay.includes(q)) continue;
+        }
+
+        const groupKey = t.scope;
+        if (!groups.has(groupKey)) groups.set(groupKey, []);
+        groups.get(groupKey).push(t);
+      }
+
+      return groups;
+    }
+
+    /**
+     * Derive the shared base family key for vertical column alignment.
+     * Example:
+     *   --button-primary, --button-primary-foreground, --color-button-primary-hover -> "button-primary"
+     *   --button-secondary, --button-secondary-hover, --reference-button-secondary-hover -> "button-secondary"
+     *   --paper, --paper-muted, --paper-500 -> "paper"
+     *   --chart-1 .. --chart-5 -> "chart"
+     */
+    function extractBaseFamily(tokenName) {
+      let stem = tokenName.replace(/^--/, '');
+
+      // Strip common alias/reference prefixes so aliased variants stack with their base
+      stem = stem.replace(/^(reference|color)-/, '');
+
+      // Iteratively strip trailing role, state, and shade suffixes
+      const suffixPattern =
+        /-(foreground|background|hover-cell-bg|hover-bg|hover-foreground|hover|active|focus-ring|focus|disabled-foreground|disabled|selected-bg|selected-foreground|selected|restricted-foreground|restricted-ring|restricted|range-bg|ring-offset-bg|rate-unavailable-foreground|rate-foreground|muted-foreground|muted|fade|border|ring|bg|fg|text|icon|title|accent|pill|placeholder-text|callout-bg|callout-fg|input-bg|input-fg|error-fg|eyebrow-color|primary-foreground|secondary-foreground|50|100|200|300|400|500|600|700|800|900|950|[1-9])$/;
+
+      let prev;
+      do {
+        prev = stem;
+        const next = stem.replace(suffixPattern, '');
+        if (next && next !== stem) {
+          stem = next;
+        }
+      } while (stem !== prev);
+
+      return stem || tokenName.replace(/^--/, '');
+    }
+
+    /**
+     * Format a base family slug into a readable column heading (e.g. "button-primary" -> "Button Primary").
+     */
+    function formatFamilyLabel(slug) {
+      return slug
+        .split('-')
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+    }
+
+    /**
+     * Provide a deterministic vertical sort rank inside a stacked column so
+     * base tokens sit on row 1, foreground on row 2, hover on row 3, etc.
+     */
+    function getVariantSortRank(tokenName, baseSlug) {
+      const normalized = tokenName.replace(/^--/, '').replace(/^(reference|color)-/, '');
+      if (normalized === baseSlug) return 0;
+
+      const suffix = normalized.startsWith(`${baseSlug}-`)
+        ? normalized.slice(baseSlug.length + 1)
+        : normalized;
+
+      const order = {
+        bg: 1,
+        background: 1,
+        foreground: 2,
+        fg: 2,
+        text: 2,
+        hover: 3,
+        'hover-bg': 3,
+        'hover-foreground': 4,
+        active: 5,
+        focus: 6,
+        'focus-ring': 6,
+        disabled: 7,
+        border: 8,
+        ring: 9,
+        muted: 10,
+        'muted-foreground': 11,
+        fade: 12,
+      };
+
+      if (suffix in order) {
+        // Put reference-* aliases right after the primary token of the same suffix
+        return order[suffix] * 10 + (tokenName.startsWith('--reference-') ? 1 : 0);
+      }
+
+      // Numeric shades (50..950 or 1..9) sort ascending
+      if (/^\d+$/.test(suffix)) {
+        return 200 + parseInt(suffix, 10);
+      }
+
+      return 100;
+    }
+
+    /**
+     * Partition a scope's tokens into vertically stacked columns grouped by shared base.
+     */
+    function buildAlignedColumns(items) {
+      const colMap = new Map();
+
+      for (const item of items) {
+        const base = extractBaseFamily(item.name);
+        if (!colMap.has(base)) {
+          colMap.set(base, {
+            base,
+            label: formatFamilyLabel(base),
+            items: [],
+          });
+        }
+        colMap.get(base).items.push(item);
+      }
+
+      const columns = Array.from(colMap.values());
+      for (const col of columns) {
+        col.items.sort((a, b) => {
+          const rankDiff = getVariantSortRank(a.name, col.base) - getVariantSortRank(b.name, col.base);
+          if (rankDiff !== 0) return rankDiff;
+          return a.name.localeCompare(b.name);
+        });
+      }
+
+      return columns;
+    }
+
+    /**
+     * Escape HTML entities safely.
+     */
+    function esc(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /**
+     * Render all 3 file sections into the main container.
+     */
+    function renderAllSections() {
+      const container = document.getElementById('sections-container');
+      container.innerHTML = '';
+
+      let totalUnresolved = 0;
+      for (const key of ['master', 'theme', 'utilities']) {
+        totalUnresolved += state.parsed[key].filter((t) => t.hasWarning).length;
+      }
+
+      const unresolvedBadge = document.getElementById('unresolved-badge');
+      unresolvedBadge.textContent = String(totalUnresolved);
+      unresolvedBadge.classList.toggle('hidden', totalUnresolved === 0);
+
+      for (const meta of FILE_META) {
+        const allTokens = state.parsed[meta.key];
+        const grouped = groupTokensForFile(allTokens);
+
+        let visibleCount = 0;
+        for (const list of grouped.values()) visibleCount += list.length;
+
+        const navCounter = document.getElementById(`nav-count-${meta.key}`);
+        if (navCounter) navCounter.textContent = String(visibleCount);
+
+        const section = document.createElement('section');
+        section.id = meta.sectionId;
+        section.className = 'scroll-mt-24 space-y-5';
+
+        const fileUnresolved = allTokens.filter((t) => t.hasWarning).length;
+
+        section.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-zinc-200 pb-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono text-xs font-semibold px-2.5 py-1 rounded-md border border-zinc-300 bg-zinc-100 text-zinc-900 inline-flex items-center gap-1.5">
+                  ${meta.icon}
+                  <span>FILE ${meta.num}</span>
+                </span>
+                <span class="text-xs font-mono text-zinc-500">${esc(state.sources[meta.key].label)}</span>
+                ${
+                  fileUnresolved > 0
+                    ? `<span class="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-zinc-900 text-white inline-flex items-center gap-1">${ICONS.alert}<span>${fileUnresolved} unresolved</span></span>`
+                    : ''
+                }
+              </div>
+              <h2 class="text-xl font-semibold tracking-tight text-zinc-900 mt-2">
+                ${esc(meta.title)}
+              </h2>
+              <p class="text-xs text-zinc-500 mt-0.5">${esc(meta.subtitle)}</p>
+            </div>
+            <div class="text-xs font-mono text-zinc-500 tabular-nums">
+              Showing <strong class="text-zinc-900">${visibleCount}</strong> of ${allTokens.length} color tokens
+            </div>
+          </div>
+        `;
+
+        if (visibleCount === 0) {
+          const empty = document.createElement('div');
+          empty.className =
+            'bg-white border border-dashed border-zinc-300 rounded-2xl p-8 text-center text-xs text-zinc-500';
+          empty.textContent = allTokens.length
+            ? 'No color tokens in this file match your current filter.'
+            : 'No color CSS variables were detected in this file.';
+          section.appendChild(empty);
+          container.appendChild(section);
+          continue;
+        }
+
+        const groupsWrapper = document.createElement('div');
+        groupsWrapper.className = 'space-y-6';
+
+        for (const [groupName, items] of grouped.entries()) {
+          const groupBlock = document.createElement('div');
+          groupBlock.className = 'space-y-3';
+
+          groupBlock.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-mono font-semibold text-zinc-800 bg-zinc-200/70 px-2.5 py-1 rounded-lg inline-flex items-center gap-2">
+                <span>${esc(groupName)}</span>
+                <span class="text-zinc-500 font-normal tabular-nums">${items.length}</span>
+              </h3>
+            </div>
+          `;
+
+          if (state.viewMode === 'grid') {
+            groupBlock.appendChild(createAlignedSwatchGrid(items));
+          } else {
+            groupBlock.appendChild(createVariableTable(items));
+          }
+
+          groupsWrapper.appendChild(groupBlock);
+        }
+
+        section.appendChild(groupsWrapper);
+        container.appendChild(section);
+      }
+    }
+
+    /**
+     * Render swatch cards stacked vertically by shared base family in aligned columns.
+     * Falls back to a compact horizontal grid for small singleton scopes (e.g. --bg, --fg, --border).
+     */
+    function createAlignedSwatchGrid(items) {
+      const columns = buildAlignedColumns(items);
+      const hasStackedFamilies = columns.some((col) => col.items.length > 1);
+
+      if (!hasStackedFamilies) {
+        const flatGrid = document.createElement('div');
+        flatGrid.className =
+          'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3';
+        for (const item of items) {
+          flatGrid.appendChild(createSwatchCard(item));
+        }
+        return flatGrid;
+      }
+
+      // Separate multi-token families (vertical stacks) from standalone singletons
+      const multiCols = columns.filter((col) => col.items.length > 1);
+      const singletons = columns.filter((col) => col.items.length === 1);
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'space-y-4';
+
+      // Determine balanced responsive column count based on number of stacked families
+      const colGridClass =
+        multiCols.length === 1
+          ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start'
+          : multiCols.length === 2
+            ? 'grid grid-cols-1 sm:grid-cols-2 gap-4 items-start'
+            : multiCols.length === 3
+              ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start'
+              : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-start';
+
+      const columnsGrid = document.createElement('div');
+      columnsGrid.className = colGridClass;
+
+      for (const col of multiCols) {
+        const colEl = document.createElement('div');
+        colEl.className =
+          'bg-white/70 border border-zinc-200/90 rounded-2xl p-3 space-y-2.5 min-w-0';
+
+        colEl.innerHTML = `
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-zinc-200/80 px-0.5">
+            <span class="text-xs font-semibold text-zinc-900 truncate flex items-center gap-1.5">
+              <span class="text-zinc-400">${ICONS.columns}</span>
+              <span class="truncate">${esc(col.label)}</span>
+            </span>
+            <span class="text-[10px] font-mono text-zinc-500 bg-zinc-100 border border-zinc-200 px-1.5 py-0.5 rounded-md tabular-nums shrink-0">
+              ${col.items.length}
+            </span>
+          </div>
+        `;
+
+        const stack = document.createElement('div');
+        stack.className = 'flex flex-col gap-2.5';
+        for (const item of col.items) {
+          stack.appendChild(createSwatchCard(item));
+        }
+        colEl.appendChild(stack);
+        columnsGrid.appendChild(colEl);
+      }
+
+      wrapper.appendChild(columnsGrid);
+
+      // Render any standalone single-token items neatly underneath in an aligned row
+      if (singletons.length > 0) {
+        const singleBox = document.createElement('div');
+        singleBox.className =
+          'bg-white/70 border border-zinc-200/90 rounded-2xl p-3 space-y-2.5';
+
+        singleBox.innerHTML = `
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-zinc-200/80 px-0.5">
+            <span class="text-xs font-semibold text-zinc-700">Standalone Tokens</span>
+            <span class="text-[10px] font-mono text-zinc-500 bg-zinc-100 border border-zinc-200 px-1.5 py-0.5 rounded-md tabular-nums">
+              ${singletons.length}
+            </span>
+          </div>
+        `;
+
+        const singleGrid = document.createElement('div');
+        singleGrid.className =
+          'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5';
+        for (const s of singletons) {
+          singleGrid.appendChild(createSwatchCard(s.items[0]));
+        }
+        singleBox.appendChild(singleGrid);
+        wrapper.appendChild(singleBox);
+      }
+
+      return wrapper;
+    }
+
+    /**
+     * Build a single interactive color swatch card.
+     */
+    function createSwatchCard(item) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `group text-left bg-white border ${
+        item.hasWarning ? 'border-dashed border-zinc-900' : 'border-zinc-200 hover:border-zinc-400'
+      } rounded-xl overflow-hidden shadow-xs hover:shadow-sm transition-all flex flex-col cursor-pointer focus:outline-none focus:ring-2 focus:ring-zinc-900/20 w-full`;
+
+      const pillTextClass = item.isLight
+        ? 'bg-white/85 text-zinc-900 border-zinc-900/10'
+        : 'bg-zinc-950/65 text-white border-white/15';
+
+      const mappedSummary =
+        item.chain.length > 0
+          ? `→ ${item.chain[item.chain.length - 1].varName}`
+          : '';
+
+      card.innerHTML = `
+        <div class="h-16 w-full swatch-checker relative border-b border-zinc-100">
+          ${
+            item.isValidColor
+              ? `<div class="absolute inset-0" style="background-color: ${esc(item.computedCss)};"></div>`
+              : `<div class="absolute inset-0 bg-zinc-100 flex items-center justify-center gap-1.5 text-[11px] font-mono font-semibold text-zinc-900">${ICONS.alert}<span>UNRESOLVED</span></div>`
+          }
+          <div class="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1">
+            <span class="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-md border backdrop-blur-xs tabular-nums ${pillTextClass}">
+              ${esc(item.hex)}
+            </span>
+            ${
+              item.hasWarning
+                ? `<span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-md bg-zinc-900 text-white inline-flex items-center gap-1" title="Unresolved variable reference">${ICONS.alert}</span>`
+                : ''
+            }
+          </div>
+        </div>
+        <div class="p-3 flex-1 flex flex-col justify-between gap-1.5 min-w-0 w-full">
+          <div class="min-w-0">
+            <div class="font-mono text-xs font-semibold text-zinc-900 truncate" title="${esc(item.name)}">
+              ${esc(item.name)}
+            </div>
+            <div class="font-mono text-[10px] text-zinc-500 truncate mt-0.5" title="${esc(item.rawValue)}">
+              ${esc(item.rawValue)}
+            </div>
+          </div>
+          ${
+            mappedSummary
+              ? `<div class="text-[10px] font-mono text-zinc-400 truncate pt-1 border-t border-zinc-100">${esc(mappedSummary)}</div>`
+              : ''
+          }
+        </div>
+      `;
+
+      card.addEventListener('click', () => openDetailModal(item));
+      return card;
+    }
+
+    /**
+     * Build a structured Variable Map table for a scope group.
+     */
+    function createVariableTable(items) {
+      const wrap = document.createElement('div');
+      wrap.className = 'bg-white border border-zinc-200 rounded-xl overflow-x-auto shadow-xs';
+
+      const table = document.createElement('table');
+      table.className = 'w-full text-left border-collapse text-xs';
+      table.innerHTML = `
+        <thead>
+          <tr class="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+            <th class="py-2.5 px-3 w-12">Color</th>
+            <th class="py-2.5 px-3">Token Variable</th>
+            <th class="py-2.5 px-3">Declared Value</th>
+            <th class="py-2.5 px-3">Mapped Chain</th>
+            <th class="py-2.5 px-3 text-right">Computed Hex</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-zinc-100"></tbody>
+      `;
+
+      const tbody = table.querySelector('tbody');
+
+      for (const item of items) {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-zinc-50 cursor-pointer transition-colors';
+
+        const chainHtml = item.chain.length
+          ? item.chain
+              .map((s) =>
+                s.missing
+                  ? `<span class="inline-flex items-center gap-1 text-zinc-900 font-semibold underline decoration-dashed">${ICONS.alert}${esc(s.varName)} (missing)</span>`
+                  : `<span class="text-zinc-700">${esc(s.varName)}</span>`
+              )
+              .join(' <span class="text-zinc-400">→</span> ')
+          : '<span class="text-zinc-400">Direct value</span>';
+
+        tr.innerHTML = `
+          <td class="py-2 px-3">
+            <div class="w-7 h-7 rounded-lg border ${item.hasWarning ? 'border-dashed border-zinc-900' : 'border-zinc-200'} swatch-checker overflow-hidden relative">
+              ${
+                item.isValidColor
+                  ? `<div class="absolute inset-0" style="background-color: ${esc(item.computedCss)};"></div>`
+                  : `<div class="absolute inset-0 bg-zinc-100 flex items-center justify-center text-zinc-900">${ICONS.alert}</div>`
+              }
+            </div>
+          </td>
+          <td class="py-2 px-3 font-mono font-semibold text-zinc-900 whitespace-nowrap">${esc(item.name)}</td>
+          <td class="py-2 px-3 font-mono text-[11px] text-zinc-600 max-w-xs truncate" title="${esc(item.rawValue)}">${esc(item.rawValue)}</td>
+          <td class="py-2 px-3 font-mono text-[11px] max-w-xs truncate">${chainHtml}</td>
+          <td class="py-2 px-3 font-mono text-right whitespace-nowrap tabular-nums ${item.hasWarning ? 'text-zinc-900 font-semibold' : 'text-zinc-800'}">
+            ${esc(item.hex)}
+          </td>
+        `;
+
+        tr.addEventListener('click', () => openDetailModal(item));
+        tbody.appendChild(tr);
+      }
+
+      wrap.appendChild(table);
+      return wrap;
+    }
+
+    /**
+     * Open the Token Detail Modal showing full cross-file variable mapping.
+     */
+    let activeModalToken = null;
+
+    function openDetailModal(item) {
+      activeModalToken = item;
+      const modal = document.getElementById('detail-modal');
+      const fill = document.getElementById('modal-swatch-fill');
+
+      fill.style.backgroundColor = item.isValidColor ? item.computedCss : 'transparent';
+      document.getElementById('modal-scope-label').textContent = `${state.sources[item.fileKey].label}  ·  ${item.scope}`;
+      document.getElementById('modal-token-name').textContent = item.name;
+      document.getElementById('modal-hex').textContent = item.hex;
+      document.getElementById('modal-rgb').textContent = item.computedCss;
+      document.getElementById('modal-raw').textContent = item.rawValue;
+
+      const chainEl = document.getElementById('modal-chain');
+      chainEl.innerHTML = '';
+
+      if (item.chain.length === 0) {
+        chainEl.innerHTML = `<div class="text-zinc-500 text-xs font-sans">Direct color literal (no upstream variable references).</div>`;
+      } else {
+        item.chain.forEach((step, idx) => {
+          const row = document.createElement('div');
+          row.className = `p-2.5 rounded-xl border text-[11px] flex flex-col gap-1 ${
+            step.missing
+              ? 'bg-zinc-100 border-dashed border-zinc-900 text-zinc-900'
+              : 'bg-zinc-50 border-zinc-200 text-zinc-800'
+          }`;
+          row.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold inline-flex items-center gap-1">${step.missing ? ICONS.alert : ''}${idx + 1}. ${esc(step.varName)}</span>
+              ${
+                step.missing
+                  ? `<span class="px-1.5 py-0.5 rounded bg-zinc-900 text-white text-[10px]">UNRESOLVED</span>`
+                  : `<span class="px-1.5 py-0.5 rounded border border-zinc-300 bg-white text-zinc-700 text-[10px]">${esc(state.sources[step.fileKey].label)} (${esc(step.scope)})</span>`
+              }
+            </div>
+            <div class="text-zinc-500 break-all">${esc(step.rawValue)}</div>
+          `;
+          chainEl.appendChild(row);
+        });
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDetailModal() {
+      const modal = document.getElementById('detail-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /**
+     * Copy text safely (supports iframe sandboxes via execCommand fallback).
+     */
+    function copyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Copied ${text}`);
+      } catch {
+        showToast('Could not copy to clipboard', true);
+      }
+      document.body.removeChild(ta);
+    }
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      const iconEl = document.getElementById('toast-icon');
+      document.getElementById('toast-message').textContent = msg;
+      iconEl.innerHTML = isError ? ICONS.alert : ICONS.check;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+      }, 2200);
+    }
+
+    /**
+     * Fetch all 3 CSS files from the user-entered paths.
+     */
+    async function loadFromPaths() {
+      const banner = document.getElementById('loader-banner');
+      banner.classList.add('hidden');
+      banner.textContent = '';
+
+      const errors = [];
+
+      for (const meta of FILE_META) {
+        const input = document.getElementById(`path-${meta.key}`);
+        const statusEl = document.getElementById(`status-${meta.key}`);
+        const path = input.value.trim();
+
+        if (!path) {
+          state.sources[meta.key] = { label: 'Empty', css: '' };
+          statusEl.textContent = 'Empty';
+          continue;
+        }
+
+        statusEl.textContent = 'Fetching...';
+        try {
+          const res = await fetch(path, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const css = await res.text();
+          state.sources[meta.key] = { label: path, css };
+          statusEl.innerHTML = `${ICONS.check}<span>Loaded</span>`;
+          statusEl.className = 'text-[11px] font-mono text-zinc-900 font-medium inline-flex items-center gap-1';
+        } catch (err) {
+          errors.push(`${meta.title} (${path}): ${err.message}`);
+          statusEl.innerHTML = `${ICONS.alert}<span>Fetch failed</span>`;
+          statusEl.className = 'text-[11px] font-mono text-zinc-900 font-semibold inline-flex items-center gap-1';
+        }
+      }
+
+      if (errors.length > 0) {
+        banner.classList.remove('hidden');
+        banner.innerHTML = `
+          <div class="font-semibold mb-1.5 flex items-center gap-1.5 text-zinc-900">
+            ${ICONS.alert}
+            <span>Could not fetch one or more paths via HTTP:</span>
+          </div>
+          <ul class="list-disc pl-5 space-y-0.5 font-mono text-[11px] text-zinc-700">
+            ${errors.map((e) => `<li>${esc(e)}</li>`).join('')}
+          </ul>
+          <p class="mt-2 text-zinc-600">
+            <strong class="text-zinc-900">Tip:</strong> If you opened this HTML file directly via <code class="font-mono">file://</code>, browsers block <code class="font-mono">fetch()</code> for security. Either run a local server (e.g. <code class="font-mono">npx serve</code>) in your project root, or use the <strong class="text-zinc-900">Browse</strong> buttons above to select your local CSS files directly.
+          </p>
+        `;
+      } else {
+        showToast('Loaded & mapped all 3 CSS files');
+      }
+
+      analyzeAllFiles();
+    }
+
+    /**
+     * Load the embedded reference demo CSS files.
+     */
+    function loadDemoFiles() {
+      document.getElementById('loader-banner').classList.add('hidden');
+
+      state.sources.master = {
+        label: 'colors.css (Demo)',
+        css: document.getElementById('demo-master-css').textContent,
+      };
+      state.sources.theme = {
+        label: 'index.css (Demo)',
+        css: document.getElementById('demo-theme-css').textContent,
+      };
+      state.sources.utilities = {
+        label: 'utilities.css (Demo)',
+        css: document.getElementById('demo-utilities-css').textContent,
+      };
+
+      for (const meta of FILE_META) {
+        const statusEl = document.getElementById(`status-${meta.key}`);
+        statusEl.textContent = 'Demo loaded';
+        statusEl.className = 'text-[11px] font-mono text-zinc-500 inline-flex items-center gap-1';
+      }
+
+      analyzeAllFiles();
+    }
+
+    /**
+     * Wire up local file pickers (works offline on file:// with zero server needed).
+     */
+    function bindFilePickers() {
+      for (const meta of FILE_META) {
+        const fileInput = document.getElementById(`file-${meta.key}`);
+        const pathInput = document.getElementById(`path-${meta.key}`);
+        const statusEl = document.getElementById(`status-${meta.key}`);
+
+        fileInput.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            const text = await file.text();
+            pathInput.value = file.name;
+            state.sources[meta.key] = { label: file.name, css: text };
+            statusEl.innerHTML = `${ICONS.check}<span>Local file</span>`;
+            statusEl.className = 'text-[11px] font-mono text-zinc-900 font-medium inline-flex items-center gap-1';
+            document.getElementById('loader-banner').classList.add('hidden');
+            analyzeAllFiles();
+            showToast(`Loaded ${file.name}`);
+          } catch {
+            showToast(`Failed to read ${file.name}`, true);
+          }
+        });
+      }
+    }
+
+    // Floating Scroll-to-Top Button Behavior
+    const scrollTopBtn = document.getElementById('btn-scroll-top');
+    const toggleScrollTopBtn = () => {
+      const show = window.scrollY > 220;
+      scrollTopBtn.classList.toggle('opacity-0', !show);
+      scrollTopBtn.classList.toggle('translate-y-2', !show);
+      scrollTopBtn.classList.toggle('pointer-events-none', !show);
+    };
+    window.addEventListener('scroll', toggleScrollTopBtn, { passive: true });
+    scrollTopBtn.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // Event bindings
+    document.getElementById('btn-load-paths').addEventListener('click', loadFromPaths);
+    document.getElementById('btn-load-demo').addEventListener('click', () => {
+      loadDemoFiles();
+      showToast('Loaded attached demo files');
+    });
+
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      state.search = e.target.value.trim();
+      renderAllSections();
+    });
+
+    document.getElementById('toggle-theme-aliases').addEventListener('change', (e) => {
+      state.includeThemeAliases = e.target.checked;
+      renderAllSections();
+    });
+
+    document.getElementById('toggle-unresolved-only').addEventListener('change', (e) => {
+      state.unresolvedOnly = e.target.checked;
+      renderAllSections();
+    });
+
+    document.getElementById('view-grid').addEventListener('click', () => {
+      state.viewMode = 'grid';
+      document.getElementById('view-grid').className =
+        'px-3 py-1.5 text-xs font-medium rounded-lg bg-white text-zinc-900 shadow-xs cursor-pointer';
+      document.getElementById('view-table').className =
+        'px-3 py-1.5 text-xs font-medium rounded-lg text-zinc-600 hover:text-zinc-900 cursor-pointer';
+      renderAllSections();
+    });
+
+    document.getElementById('view-table').addEventListener('click', () => {
+      state.viewMode = 'table';
+      document.getElementById('view-table').className =
+        'px-3 py-1.5 text-xs font-medium rounded-lg bg-white text-zinc-900 shadow-xs cursor-pointer';
+      document.getElementById('view-grid').className =
+        'px-3 py-1.5 text-xs font-medium rounded-lg text-zinc-600 hover:text-zinc-900 cursor-pointer';
+      renderAllSections();
+    });
+
+    document.getElementById('modal-close').addEventListener('click', closeDetailModal);
+    document.getElementById('detail-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'detail-modal') closeDetailModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeDetailModal();
+    });
+    document.getElementById('modal-copy-var').addEventListener('click', () => {
+      if (activeModalToken) copyText(`var(${activeModalToken.name})`);
+    });
+
+    // Initialize on load
+    bindFilePickers();
+    loadDemoFiles();
+  </script>
+</body>
+</html>
